@@ -1,29 +1,26 @@
 /* eslint-disable @next/next/no-img-element */
+/* eslint-disable react-hooks/exhaustive-deps */
 "use client";
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import confetti from "canvas-confetti";
 
 export default function ValentineGame() {
-  // 0: Start
-  // 1: Love Meter
-  // 2: Kiss Catch
-  // 3: Bear Walk (NEW)
-  // 4: Memory Match (NEW)
-  // 5: Find the Key
-  // 6: Quiz
-  // 7: Proposal
   const [stage, setStage] = useState(0);
 
   // --- STAGE 1: LOVE METER ---
   const [loveMeter, setLoveMeter] = useState(0);
   const handlePump = () => {
     if (loveMeter < 100) {
-      setLoveMeter(loveMeter + 10);
-    } else {
-      setTimeout(() => setStage(2), 500);
+      setLoveMeter((prev) => Math.min(prev + 10, 100));
     }
   };
+  // Check win condition for meter
+  useEffect(() => {
+    if (loveMeter >= 100) {
+      setTimeout(() => setStage(2), 500);
+    }
+  }, [loveMeter]);
 
   // --- STAGE 2: CATCH THE KISSES ---
   const [kissCount, setKissCount] = useState(0);
@@ -40,11 +37,11 @@ export default function ValentineGame() {
       setKissCount(kissCount + 1);
       moveKiss();
     } else {
-      setStage(3); // Move to Bear Walk
+      setStage(3);
     }
   };
 
-  // --- STAGE 3: BEAR WALK (NEW) ---
+  // --- STAGE 3: BEAR WALK ---
   const [bearPosition, setBearPosition] = useState(0);
   const handleSliderChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = parseInt(e.target.value);
@@ -54,7 +51,23 @@ export default function ValentineGame() {
     }
   };
 
-  // --- STAGE 4: MEMORY MATCH (NEW) ---
+  // --- STAGE 4: UNSCRAMBLE ---
+  const secretWord = "FOREVER"; // CHANGE THIS IF YOU WANT
+  const scrambled = "EOFRVRE"; // MAKE SURE THIS MATCHES THE LETTERS
+  const [guess, setGuess] = useState("");
+  const [shakeInput, setShakeInput] = useState(false);
+
+  const handleUnscrambleSubmit = () => {
+    if (guess.toUpperCase().trim() === secretWord) {
+      setStage(5);
+    } else {
+      setShakeInput(true);
+      setTimeout(() => setShakeInput(false), 500);
+      setGuess("");
+    }
+  };
+
+  // --- STAGE 5: MEMORY MATCH ---
   const [cards, setCards] = useState([
     { id: 1, emoji: "🐻", flipped: false, matched: false },
     { id: 2, emoji: "🌹", flipped: false, matched: false },
@@ -65,16 +78,14 @@ export default function ValentineGame() {
   ]);
   const [flippedIndices, setFlippedIndices] = useState<number[]>([]);
 
-  // Shuffle cards on load
   useEffect(() => {
-    if (stage === 4) {
+    if (stage === 5) {
       const shuffled = [...cards].sort(() => Math.random() - 0.5);
       setCards(shuffled);
     }
   }, [stage]);
 
   const handleCardClick = (index: number) => {
-    // If already flipped or matched, ignore
     if (
       flippedIndices.length >= 2 ||
       cards[index].flipped ||
@@ -92,21 +103,16 @@ export default function ValentineGame() {
     if (newFlipped.length === 2) {
       const [first, second] = newFlipped;
       if (newCards[first].emoji === newCards[second].emoji) {
-        // Match found
         setTimeout(() => {
           const matchedCards = [...newCards];
           matchedCards[first].matched = true;
           matchedCards[second].matched = true;
           setCards(matchedCards);
           setFlippedIndices([]);
-
-          // Check if game won
-          if (matchedCards.every((c) => c.matched)) {
-            setTimeout(() => setStage(5), 1000);
-          }
+          if (matchedCards.every((c) => c.matched))
+            setTimeout(() => setStage(6), 1000);
         }, 500);
       } else {
-        // No match
         setTimeout(() => {
           const resetCards = [...newCards];
           resetCards[first].flipped = false;
@@ -118,10 +124,69 @@ export default function ValentineGame() {
     }
   };
 
-  // --- STAGE 5: FIND THE KEY ---
+  // --- STAGE 6: HEARTBEAT CODE (SIMON SAYS) ---
+  const colors = ["red", "blue", "green", "yellow"];
+  const [sequence, setSequence] = useState<string[]>([]);
+  const [userStep, setUserStep] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [flashColor, setFlashColor] = useState("");
+  const [simonMessage, setSimonMessage] = useState("Watch the pattern!");
+
+  const startSimonGame = () => {
+    const randomColor = colors[Math.floor(Math.random() * colors.length)];
+    const newSequence = [...sequence, randomColor];
+    setSequence(newSequence);
+    setUserStep(0);
+    setIsPlaying(true);
+    playSequence(newSequence);
+  };
+
+  const playSequence = (seq: string[]) => {
+    let i = 0;
+    const interval = setInterval(() => {
+      setFlashColor(seq[i]);
+      setTimeout(() => setFlashColor(""), 500);
+      i++;
+      if (i >= seq.length) {
+        clearInterval(interval);
+        setIsPlaying(false);
+        setSimonMessage("Your turn!");
+      }
+    }, 1000);
+  };
+
+  const handleSimonClick = (color: string) => {
+    if (isPlaying) return;
+
+    if (color === sequence[userStep]) {
+      if (userStep === sequence.length - 1) {
+        if (sequence.length === 4) {
+          // WIN CONDITION
+          setSimonMessage("Perfect!");
+          setTimeout(() => setStage(7), 1000);
+        } else {
+          setSimonMessage("Correct! Next level...");
+          setTimeout(startSimonGame, 1000);
+        }
+      } else {
+        setUserStep(userStep + 1);
+      }
+    } else {
+      setSimonMessage("Wrong! Try again.");
+      setSequence([]);
+      setTimeout(startSimonGame, 1500);
+    }
+  };
+
+  useEffect(() => {
+    if (stage === 6 && sequence.length === 0) {
+      setTimeout(startSimonGame, 1000);
+    }
+  }, [stage]);
+
+  // --- STAGE 7: FIND KEY ---
   const [boxStatus, setBoxStatus] = useState(["closed", "closed", "closed"]);
   const [winningBox, setWinningBox] = useState(1);
-
   useEffect(() => {
     setWinningBox(Math.floor(Math.random() * 3));
   }, []);
@@ -131,7 +196,7 @@ export default function ValentineGame() {
       const newStatus = [...boxStatus];
       newStatus[index] = "open-key";
       setBoxStatus(newStatus);
-      setTimeout(() => setStage(6), 1000);
+      setTimeout(() => setStage(8), 1000);
     } else {
       const newStatus = [...boxStatus];
       newStatus[index] = "open-empty";
@@ -139,7 +204,7 @@ export default function ValentineGame() {
     }
   };
 
-  // --- STAGE 6: QUIZ ---
+  // --- STAGE 8: QUIZ ---
   const quizQuestion = "Where was our first kiss?";
   const quizOptions = [
     { text: "Zakynthos", correct: false },
@@ -149,15 +214,14 @@ export default function ValentineGame() {
   const [wrongAnswer, setWrongAnswer] = useState(false);
 
   const handleQuizAnswer = (isCorrect: boolean) => {
-    if (isCorrect) {
-      setStage(7);
-    } else {
+    if (isCorrect) setStage(9);
+    else {
       setWrongAnswer(true);
       setTimeout(() => setWrongAnswer(false), 500);
     }
   };
 
-  // --- STAGE 7: PROPOSAL ---
+  // --- STAGE 9: PROPOSAL ---
   const [noCount, setNoCount] = useState(0);
   const [yesPressed, setYesPressed] = useState(false);
   const yesButtonSize = noCount * 20 + 16;
@@ -165,6 +229,13 @@ export default function ValentineGame() {
   const handleYesClick = () => {
     setYesPressed(true);
     confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+  };
+
+  // Fixed Type Error Here:
+  const handleNoHover = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const x = Math.random() * 200 - 100;
+    const y = Math.random() * 200 - 100;
+    e.currentTarget.style.transform = `translate(${x}px, ${y}px)`;
   };
 
   const phrases = [
@@ -183,7 +254,8 @@ export default function ValentineGame() {
   };
 
   return (
-    <div className='min-h-screen bg-rose-50 flex flex-col items-center justify-center p-4 font-[family-name:var(--font-fredoka)] overflow-hidden'>
+    // Fixed Tailwind Warnings here
+    <div className='min-h-screen bg-rose-50 flex flex-col items-center justify-center p-4 font-(family-name:--font-fredoka) overflow-hidden'>
       {/* BACKGROUND DECORATION */}
       <div className='absolute inset-0 pointer-events-none opacity-30'>
         <div className='absolute top-10 left-10 text-4xl animate-bounce'>
@@ -195,7 +267,7 @@ export default function ValentineGame() {
         <div className='absolute top-1/2 left-5 text-2xl animate-spin'>💌</div>
       </div>
 
-      <div className='z-10 w-full max-w-md bg-white/80 backdrop-blur-sm rounded-3xl shadow-2xl p-8 border-4 border-rose-200 text-center relative min-h-[450px] flex flex-col justify-center'>
+      <div className='z-10 w-full max-w-md bg-white/80 backdrop-blur-sm rounded-3xl shadow-2xl p-8 border-4 border-rose-200 text-center relative min-h-125 flex flex-col justify-center'>
         <AnimatePresence mode='wait'>
           {/* STAGE 0: START */}
           {stage === 0 && (
@@ -210,7 +282,7 @@ export default function ValentineGame() {
                 The Love Quest
               </h1>
               <p className='text-gray-600 text-lg'>
-                Are you ready to prove your love to unlock a surprise?
+                Are you ready to prove your love?
               </p>
               <button
                 onClick={() => setStage(1)}
@@ -278,7 +350,7 @@ export default function ValentineGame() {
             </motion.div>
           )}
 
-          {/* STAGE 3: BEAR WALK (NEW) */}
+          {/* STAGE 3: BEAR WALK */}
           {stage === 3 && (
             <motion.div
               key='bear-walk'
@@ -288,28 +360,19 @@ export default function ValentineGame() {
               exit='exit'
               className='space-y-6'>
               <h2 className='text-2xl font-bold text-rose-500'>
-                Level 3: Walk to me!
+                Level 3: Come to me!
               </h2>
-              <p className='text-gray-600'>
-                Drag the slider to bring the bear home.
-              </p>
-
               <div className='relative w-full h-20 flex items-center justify-between px-2'>
-                {/* The Bear */}
                 <motion.div
                   className='text-4xl absolute z-10'
                   style={{ left: `${bearPosition}%`, x: "-50%" }}
-                  animate={{ y: [0, -5, 0] }} // Walking bounce
+                  animate={{ y: [0, -5, 0] }}
                   transition={{ repeat: Infinity, duration: 0.5 }}>
                   🐻
                 </motion.div>
-                {/* The Goal */}
                 <div className='absolute right-0 text-4xl'>❤️</div>
-
-                {/* The Path */}
                 <div className='w-full h-2 bg-rose-200 rounded-full absolute top-1/2 -translate-y-1/2 left-0' />
               </div>
-
               <input
                 type='range'
                 min='0'
@@ -321,8 +384,43 @@ export default function ValentineGame() {
             </motion.div>
           )}
 
-          {/* STAGE 4: MEMORY MATCH (NEW) */}
+          {/* STAGE 4: UNSCRAMBLE */}
           {stage === 4 && (
+            <motion.div
+              key='unscramble'
+              variants={variants}
+              initial='hidden'
+              animate='visible'
+              exit='exit'
+              className='space-y-6'>
+              <h2 className='text-2xl font-bold text-rose-500'>
+                Level 4: Secret Password
+              </h2>
+              <p className='text-gray-600'>Unscramble the word to proceed!</p>
+
+              <div className='text-3xl font-mono tracking-widest text-rose-400 font-bold mb-4 bg-rose-50 p-2 rounded'>
+                {scrambled}
+              </div>
+
+              <motion.input
+                type='text'
+                placeholder='Type answer...'
+                value={guess}
+                onChange={(e) => setGuess(e.target.value)}
+                animate={shakeInput ? { x: [-10, 10, -10, 10, 0] } : {}}
+                className='w-full p-3 border-2 border-rose-300 rounded-lg text-center uppercase text-xl focus:outline-none focus:border-rose-500'
+              />
+
+              <button
+                onClick={handleUnscrambleSubmit}
+                className='bg-rose-500 text-white px-6 py-2 rounded-full font-bold shadow-md hover:bg-rose-600'>
+                Submit
+              </button>
+            </motion.div>
+          )}
+
+          {/* STAGE 5: MEMORY MATCH */}
+          {stage === 5 && (
             <motion.div
               key='memory'
               variants={variants}
@@ -331,22 +429,15 @@ export default function ValentineGame() {
               exit='exit'
               className='space-y-6'>
               <h2 className='text-2xl font-bold text-rose-500'>
-                Level 4: Memory Match
+                Level 5: Memory Match
               </h2>
-              <p className='text-gray-600'>Find all the matching pairs!</p>
-
               <div className='grid grid-cols-3 gap-4 mt-4'>
                 {cards.map((card, index) => (
                   <motion.button
                     key={index}
                     whileTap={{ scale: 0.9 }}
                     onClick={() => handleCardClick(index)}
-                    className={`h-20 w-full rounded-xl text-3xl flex items-center justify-center border-2 shadow-sm transition-all duration-300 ${
-                      card.flipped || card.matched
-                        ? "bg-white border-rose-400 rotate-y-180"
-                        : "bg-rose-500 border-rose-600"
-                    }`}>
-                    {/* If flipped or matched, show emoji. Otherwise show nothing (back of card) */}
+                    className={`h-20 w-full rounded-xl text-3xl flex items-center justify-center border-2 shadow-sm transition-all duration-300 ${card.flipped || card.matched ? "bg-white border-rose-400 rotate-y-180" : "bg-rose-500 border-rose-600"}`}>
                     {card.flipped || card.matched ? card.emoji : "❓"}
                   </motion.button>
                 ))}
@@ -354,8 +445,52 @@ export default function ValentineGame() {
             </motion.div>
           )}
 
-          {/* STAGE 5: FIND KEY */}
-          {stage === 5 && (
+          {/* STAGE 6: SIMON SAYS */}
+          {stage === 6 && (
+            <motion.div
+              key='simon'
+              variants={variants}
+              initial='hidden'
+              animate='visible'
+              exit='exit'
+              className='space-y-6'>
+              <h2 className='text-2xl font-bold text-rose-500'>
+                Level 6: Heartbeat Code
+              </h2>
+              <p className='text-gray-600 h-6'>{simonMessage}</p>
+
+              {/* Fixed Tailwind Warning here */}
+              <div className='grid grid-cols-2 gap-4 max-w-50 mx-auto mt-4'>
+                {colors.map((color) => (
+                  <motion.button
+                    key={color}
+                    whileTap={{ scale: 0.9 }}
+                    onClick={() => handleSimonClick(color)}
+                    // Fixed Brightness Type Error Here
+                    animate={
+                      flashColor === color
+                        ? { scale: 1.1, filter: "brightness(1.5)" }
+                        : { scale: 1, filter: "brightness(1)" }
+                    }
+                    className={`h-20 w-20 rounded-2xl shadow-lg border-4 border-${color}-600`}
+                    style={{
+                      backgroundColor:
+                        color === "yellow"
+                          ? "#fbbf24"
+                          : color === "red"
+                            ? "#ef4444"
+                            : color === "blue"
+                              ? "#3b82f6"
+                              : "#22c55e",
+                    }}
+                  />
+                ))}
+              </div>
+            </motion.div>
+          )}
+
+          {/* STAGE 7: FIND KEY */}
+          {stage === 7 && (
             <motion.div
               key='key'
               variants={variants}
@@ -364,7 +499,7 @@ export default function ValentineGame() {
               exit='exit'
               className='space-y-6'>
               <h2 className='text-2xl font-bold text-rose-500'>
-                Level 5: Find the Key 🗝️
+                Level 7: Find the Key 🗝️
               </h2>
               <div className='flex justify-center gap-4 mt-8'>
                 {boxStatus.map((status, index) => (
@@ -387,8 +522,8 @@ export default function ValentineGame() {
             </motion.div>
           )}
 
-          {/* STAGE 6: QUIZ */}
-          {stage === 6 && (
+          {/* STAGE 8: QUIZ */}
+          {stage === 8 && (
             <motion.div
               key='quiz'
               variants={variants}
@@ -397,7 +532,7 @@ export default function ValentineGame() {
               exit='exit'
               className='space-y-6'>
               <h2 className='text-2xl font-bold text-rose-500'>
-                Level 6: Knowledge Check
+                Level 8: Final Check
               </h2>
               <p className='text-xl font-medium text-gray-700'>
                 {quizQuestion}
@@ -417,8 +552,8 @@ export default function ValentineGame() {
             </motion.div>
           )}
 
-          {/* STAGE 7: PROPOSAL */}
-          {stage === 7 && (
+          {/* STAGE 9: PROPOSAL */}
+          {stage === 9 && (
             <motion.div
               key='proposal'
               initial={{ scale: 0.8, opacity: 0 }}
@@ -434,7 +569,7 @@ export default function ValentineGame() {
                     YAYYY! I LOVE YOU! ❤️
                   </h1>
                   <p className='text-gray-500'>
-                    See you on the 14th! (more like on 2nd of March) xoxo
+                    See you on the 14th (more like 2nd of March)! xoxo
                   </p>
                 </div>
               ) : (
@@ -447,16 +582,18 @@ export default function ValentineGame() {
                   <h1 className='text-3xl font-bold text-rose-500'>
                     Will you be my Valentine?
                   </h1>
-                  <div className='flex flex-wrap justify-center gap-4 mt-8'>
+                  <div className='flex flex-wrap justify-center gap-4 mt-8 relative'>
                     <button
-                      className='bg-green-500 text-white font-bold rounded-full shadow-lg transition-all'
+                      className='bg-green-500 text-white font-bold rounded-full shadow-lg transition-all z-10'
                       style={{ fontSize: yesButtonSize, padding: "12px 24px" }}
                       onClick={handleYesClick}>
                       Yes
                     </button>
                     <button
+                      onMouseEnter={handleNoHover}
                       onClick={() => setNoCount(noCount + 1)}
-                      className='bg-rose-500 text-white font-bold py-3 px-6 rounded-full shadow-lg hover:bg-rose-600 transition-all'>
+                      className='bg-rose-500 text-white font-bold py-3 px-6 rounded-full shadow-lg hover:bg-rose-600 transition-all absolute'
+                      style={{ top: 0, right: -100, position: "relative" }}>
                       {noCount === 0
                         ? "No"
                         : phrases[Math.min(noCount, phrases.length - 1)]}
